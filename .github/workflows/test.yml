@@ -15,13 +15,13 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         go_version:
-          - 1.26.10
-          - 1.27.3
+          - "1.26.10" # renovate: go-matrix=1
+          - "1.27.3" # renovate: go-matrix=0
         case:
           - c
           - cpp

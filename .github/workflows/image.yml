@@ -19,7 +19,7 @@ on:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -29,6 +29,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           INPUT_GO-VERSIONS: |
+            # renovate: go-matrix=1-list
             1.26.0
             1.26.1
             1.26.2
@@ -40,13 +41,14 @@ jobs:
             1.26.8
             1.26.9
             1.26.10
+            # renovate: go-matrix=0-list
             1.27.0
             1.27.1
             1.27.2
             1.27.3
         with:
           script: |
-            const goVersions = core.getMultilineInput('go-versions');
+            const goVersions = core.getMultilineInput('go-versions').filter((line) => !line.startsWith('#'));
 
             const parseVersion = (goVersion) => {
               const match = goVersion.match(/^(\d+)\.(\d+)\.(\d+)$/);
@@ -64,16 +66,18 @@ jobs:
 
             const compareVersion = (a, b) => a.major - b.major || a.minor - b.minor || a.patch - b.patch;
             const versions = goVersions.map(parseVersion).sort(compareVersion);
-            const latestCurrent = versions[versions.length - 1];
             const releaseLines = [...new Set(versions.map((version) => version.majorMinor))];
-            const previousLine = releaseLines[releaseLines.length - 2];
-            const latestPrevious = versions.filter((version) => version.majorMinor === previousLine).pop();
+            if (releaseLines.length !== 2) {
+              throw new Error('Expected patches from exactly two Go release lines');
+            }
+            const latestCurrent = versions.at(-1);
+            const latestPrevious = versions.findLast((version) => version.majorMinor === releaseLines[0]);
 
             const include = versions.map((version) => {
               return {
                 go_version: version.goVersion,
                 major_minor: version.majorMinor,
-                latest_previous: version.goVersion === latestPrevious?.goVersion,
+                latest_previous: version.goVersion === latestPrevious.goVersion,
                 latest_current: version.goVersion === latestCurrent.goVersion,
               };
             });
