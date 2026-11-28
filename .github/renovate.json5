@@ -1,0 +1,120 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "helpers:githubDigestChangelogs"
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "custom.regex"
+  ],
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "2 days",
+  "internalChecksFilter": "strict",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "commitMessageSuffix": ""
+  },
+  "labels": [
+    ":game_die: dependencies",
+    ":robot: bot"
+  ],
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "deps{{#if isVulnerabilityAlert}}(security){{/if}}:",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["Dockerfile"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[ \\t]*\\r?\\nARG \\w+=\"(?<currentValue>[^\\s\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["Dockerfile", ".github/workflows/test.yml"],
+      "matchStrings": [
+        "- (?:go_version: )?\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\" # renovate: go-matrix=(?<packageName>[01])",
+        "# renovate: go-matrix=(?<packageName>0)\\r?\\nARG GO_VERSION=\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\"",
+        "# renovate: go-matrix=(?<packageName>0-minor)\\r?\\nARG XGO_GO_VERSION=\"(?<currentValue>[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "go/matrix-{{packageName}}",
+      "datasourceTemplate": "custom.go-matrix",
+      "versioningTemplate": "{{#if (equals packageName '0-minor')}}docker{{else}}semver{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [".github/workflows/image.yml"],
+      "matchStrings": [
+        "# renovate: go-matrix=(?<packageName>[01]-list)\\r?\\n {12}(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+(?:\\r?\\n {12}[0-9]+\\.[0-9]+\\.[0-9]+)*)"
+      ],
+      "depNameTemplate": "go/matrix-{{packageName}}",
+      "datasourceTemplate": "custom.go-matrix",
+      // Compare lists by their final (newest) patch.
+      "versioningTemplate": "regex:^(?:[0-9]+\\.[0-9]+\\.[0-9]+\\r?\\n {12})*(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)$"
+    }
+  ],
+  "customDatasources": {
+    "go-matrix": {
+      "defaultRegistryUrlTemplate": "https://hub.docker.com/v2/repositories/crazymax/goxx/tags?page_size=100",
+      // Goxx republishes all patches for the two active lines together.
+      // Inspect recent tags and reject incomplete patch lists.
+      "transformTemplates": [
+        "( \
+          $versions := $distinct(results[$exists($match(name, /^[0-9]+\\.[0-9]+\\.[0-9]+$/))].name); \
+          $sorted := $versions^(>$number($split($, '.')[0]), >$number($split($, '.')[1]), >$number($split($, '.')[2])); \
+          $lines := $distinct($sorted.$replace($, /\\.[0-9]+$/, '')); \
+          $assert($count($lines) >= 2, 'Need two stable Go release lines'); \
+          $patchesForLine := function($line) { ( \
+            $patches := $sorted[$replace($, /\\.[0-9]+$/, '') = $line]; \
+            $lastPatch := $number($split($patches[0], '.')[2]); \
+            $assert($count($patches) = $lastPatch + 1, 'Incomplete goxx patch list for ' & $line); \
+            $patches \
+          ) }; \
+          $current := $patchesForLine($lines[0]); \
+          $previous := $patchesForLine($lines[1]); \
+          $slot := '{{packageName}}'; \
+          $patches := $substring($slot, 0, 1) = '0' ? $current : $previous; \
+          $version := $contains($slot, '-list') ? $join($reverse($patches), '\\n            ') : ($contains($slot, '-minor') ? $lines[0] : $patches[0]); \
+          {'releases': [{'version': $version}], 'sourceUrl': 'https://hub.docker.com/r/crazymax/goxx/tags'} \
+        )"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "matchFileNames": ["**/*Dockerfile*"],
+      "commitMessagePrefix": "deps(dockerfile{{#if isVulnerabilityAlert}},security{{/if}}):"
+    },
+    {
+      "matchDatasources": ["github-tags"],
+      "matchPackageNames": ["x-motemen/ghq"],
+      "extractVersion": "^v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
+    },
+    {
+      "matchFileNames": [".github/workflows/**"],
+      "commitMessagePrefix": "deps(ci{{#if isVulnerabilityAlert}},security{{/if}}):"
+    },
+    {
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "commitMessageAction": "bump",
+      "commitMessageTopic": "{{{depName}}}",
+      "commitMessageExtra": "from {{{replace '^v' '' currentValue}}} to {{{replace '^v' '' newValue}}}"
+    },
+    {
+      "matchDatasources": ["custom.go-matrix"],
+      "groupName": "Go release pins",
+      "commitMessagePrefix": "deps(go):",
+      "commitMessageAction": "update",
+      "commitMessageTopic": "Go release pins",
+      "commitMessageExtra": "",
+      "prBodyDefinitions": {
+        "Change": "`{{{replace '^[\\s\\S]*\\n[ \\t]*' '' currentValue}}}` → `{{{replace '^[\\s\\S]*\\n[ \\t]*' '' newValue}}}`"
+      },
+      // These synthetic versions combine multiple image tags.
+      "minimumReleaseAge": null,
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
+    }
+  ]
+}
