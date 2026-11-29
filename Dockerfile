@@ -9,7 +9,7 @@ ARG OSXCROSS_VERSION="26.1"
 # renovate: datasource=github-tags depName=x-motemen/ghq
 ARG GHQ_VERSION="1.9.0"
 # renovate: datasource=docker depName=tonistiigi/xx versioning=docker
-ARG XX_VERSION="1.9.0"
+ARG XX_VERSION="1.10.0"
 # renovate: datasource=docker depName=alpine versioning=docker
 ARG ALPINE_VERSION="3.23"
 ARG PLATFORMS="linux/386 linux/amd64 linux/arm64 linux/arm/v5 linux/arm/v6 linux/arm/v7 linux/mips linux/mipsle linux/mips64 linux/mips64le linux/ppc64le linux/riscv64 linux/s390x windows/386 windows/amd64"
