@@ -8,13 +8,26 @@
 [![Become a sponsor](https://img.shields.io/badge/sponsor-crazy--max-181717.svg?logo=github&style=flat-square)](https://github.com/sponsors/crazy-max)
 [![Donate Paypal](https://img.shields.io/badge/donate-paypal-00457c.svg?logo=paypal&style=flat-square)](https://www.paypal.me/crazyws)
 
+> [!IMPORTANT]
+> **Project archived**
+>
+> Switch to [`tonistiigi/xx`](https://github.com/tonistiigi/xx) for Go and CGO
+> cross-compilation.
+>
+> To migrate from the `xgo` CLI, use a Go base image in your Dockerfile,
+> [copy the `xx` helpers](https://github.com/tonistiigi/xx#installation) into
+> your build stage, and build with `xx-go build`. Select target platforms with
+> `docker buildx build --platform`. See the
+> [Go and CGO examples](https://github.com/tonistiigi/xx#go--cgo) for toolchain
+> and target package setup.
+
 ___
 
 * [Fork](#fork)
 * [Build](#Build)
 * [Documentation](#documentation)
 * [Contributing](#contributing)
-* [Lisence](#license)
+* [License](#license)
 
 ## Fork
 
